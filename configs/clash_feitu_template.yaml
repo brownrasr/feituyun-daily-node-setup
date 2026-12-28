@@ -1,0 +1,145 @@
+# Clash / Mihomo 日常多端节点分组模板（适配飞兔云多国 1 倍率中转订阅）
+# 导入前请将 proxy-providers.feitu-sub.url 替换为你的个人订阅链接
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  fallback:
+    - https://1.1.1.1/dns-query
+    - https://dns.google/dns-query
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+
+proxy-providers:
+  feitu-sub:
+    type: http
+    url: "https://example.invalid/paste-feitu-subscription-here"
+    path: ./providers/feitu-sub.yaml
+    interval: 7200
+    health-check:
+      enable: true
+      interval: 600
+      url: http://www.gstatic.com/generate_204
+
+proxy-groups:
+  - name: "DAILY-PROXY"
+    type: select
+    proxies:
+      - AUTO-NEARBY
+      - HK-POOL
+      - TW-POOL
+      - JP-POOL
+      - SG-POOL
+      - US-POOL
+      - DIRECT
+
+  - name: "AUTO-NEARBY"
+    type: url-test
+    use:
+      - feitu-sub
+    filter: "(?i)(香港|HK|台湾|TW|日本|JP|新加坡|SG)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: "STREAMING-MEDIA"
+    type: select
+    proxies:
+      - TW-POOL
+      - HK-POOL
+      - JP-POOL
+      - SG-POOL
+      - US-POOL
+
+  - name: "AI-SERVICES"
+    type: fallback
+    use:
+      - feitu-sub
+    filter: "(?i)(日本|JP|新加坡|SG|美国|US|台湾|TW)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+
+  - name: "HK-POOL"
+    type: url-test
+    use:
+      - feitu-sub
+    filter: "(?i)(香港|HK)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 40
+
+  - name: "TW-POOL"
+    type: url-test
+    use:
+      - feitu-sub
+    filter: "(?i)(台湾|TW)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: "JP-POOL"
+    type: url-test
+    use:
+      - feitu-sub
+    filter: "(?i)(日本|JP)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: "SG-POOL"
+    type: url-test
+    use:
+      - feitu-sub
+    filter: "(?i)(新加坡|SG)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: "US-POOL"
+    type: url-test
+    use:
+      - feitu-sub
+    filter: "(?i)(美国|US)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 80
+
+rules:
+  # 局域网与本地回环直连
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+
+  # AI 工具走独立回退组
+  - DOMAIN-SUFFIX,openai.com,AI-SERVICES
+  - DOMAIN-SUFFIX,chatgpt.com,AI-SERVICES
+  - DOMAIN-SUFFIX,anthropic.com,AI-SERVICES
+  - DOMAIN-SUFFIX,claude.ai,AI-SERVICES
+  - DOMAIN-SUFFIX,gemini.google.com,AI-SERVICES
+
+  # 常见流媒体走媒体策略组
+  - DOMAIN-SUFFIX,netflix.com,STREAMING-MEDIA
+  - DOMAIN-SUFFIX,youtube.com,STREAMING-MEDIA
+  - DOMAIN-SUFFIX,googlevideo.com,STREAMING-MEDIA
+  - DOMAIN-SUFFIX,disneyplus.com,STREAMING-MEDIA
+  - DOMAIN-SUFFIX,spotify.com,STREAMING-MEDIA
+
+  # 国内直连，其余走日常代理组
+  - GEOIP,CN,DIRECT
+  - MATCH,DAILY-PROXY
